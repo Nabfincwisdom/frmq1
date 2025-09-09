@@ -1,0 +1,26 @@
+[
+  {
+    "number": 1,
+    "stem": "A risk consultant is assessing a small bank\u2019s liquidity risk profile. While reviewing a presentation produced by the bank, the consultant comes across a list of early warning indicators used to signal potentially heightened liquidity risk. Which of the following trends should the consultant consider as the strongest warning signal for potential liquidity risk at the bank?",
+    "options": {
+      "A": "A decrease in peers\u2019 stock prices (not the bank\u2019s)",
+      "B": "An increase in available credit lines from other FIs",
+      "C": "Widening spreads on the bank\u2019s issued debt and CDS",
+      "D": "Significant asset growth funded by stable liabilities"
+    },
+    "answer": "C",
+    "official": "Widening spreads on a bank\u2019s own debt/CDS directly signal rising liquidity/funding risk; the others are not strong early warnings."
+  },
+  {
+    "number": 2,
+    "stem": "Paste the FULL question text as it appears in your PDF (line breaks OK; pipe tables OK). Example of a Markdown table:\n| Factor | Change |\n|---|---|\n| Loans | +5% |\n| Deposits | -2% |",
+    "options": {
+      "A": "...",
+      "B": "...",
+      "C": "...",
+      "D": "..."
+    },
+    "answer": "C",
+    "official": "Paste the official explanation if you want it shown under the question."
+  }
+]

@@ -1,0 +1,251 @@
+
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRM Trainer — JSON-ready</title>
+<style>
+  :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --chip:#f1f5f9; --ok:#065f46; --bad:#9f1239; }
+  [data-theme="dark"] { --bg:#0b1220; --card:#0f172a; --text:#e5e7eb; --muted:#94a3b8; --border:#1f2a44; --chip:#111827; --ok:#34d399; --bad:#f87171; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif; }
+  .wrap { max-width: 1100px; margin: 16px auto; padding: 0 12px; }
+  h1 { margin:0 0 8px; font-size: 22px; }
+  .lead { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
+  .toolbar, .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom: 10px; }
+  .btn { appearance:none; border:1px solid var(--border); background:var(--card); color:var(--text); padding:6px 10px; border-radius:10px; cursor:pointer; font-size:14px; }
+  .btn:active { transform: scale(0.99); }
+  .chip { display:inline-block; padding:2px 6px; border:1px solid var(--border); border-radius:999px; background:var(--chip); color:var(--muted); font-size:12px; }
+  .switch { display:flex; align-items:center; gap:6px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .content { padding:12px; }
+  .stem pre { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--chip); border:1px dashed var(--border); padding:10px; border-radius:10px; overflow:auto; }
+  .stem table { width:100%; border-collapse: collapse; margin: 8px 0; }
+  .stem table th, .stem table td { border:1px solid var(--border); padding:6px 8px; text-align:left; }
+  .stem table thead th { background: var(--chip); }
+  .stem table tr:nth-child(even) td { background: rgba(0,0,0,0.02); }
+  [data-theme="dark"] .stem table tr:nth-child(even) td { background: rgba(255,255,255,0.03); }
+  .opts { display:grid; gap:6px; margin-top:8px; }
+  label.opt { display:flex; gap:8px; align-items:flex-start; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--bg); }
+  details { margin-top:8px; }
+  details summary { cursor:pointer; font-weight:600; }
+  .official { padding:8px; border:1px dashed var(--border); border-radius:10px; background:var(--chip); margin-top:8px; white-space:pre-wrap; color:var(--muted); }
+  .score { font-size:13px; color: var(--muted); }
+  .ok { color: var(--ok); font-weight:700; }
+  .banner { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; padding:8px 10px; border-radius:10px; margin:10px 0; }
+  [data-theme="dark"] .banner { background:#442a10; border-color:#a16207; color:#fde68a; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FRM Part II — Trainer</h1>
+  <p class="lead">Load full pool from <code>data.json</code> (works on GitHub Pages). Choose up to <strong>80</strong> per set. Improved table rendering + preformatted formulas. Static fallback via <code>?fallback=1</code>.</p>
+
+  <div id="iab" class="banner hidden">
+    Opening inside an app can block interactivity. Tap the browser menu and choose <strong>“Open in Safari/Chrome”</strong>.
+  </div>
+
+  <div class="toolbar">
+    <button class="btn" id="newSet">New Random</button>
+    <button class="btn" id="check">Check Score</button>
+    <button class="btn" id="reset">Reset Progress</button>
+    <span class="chip" id="score">—</span>
+    <span class="chip" id="breakdown">—</span>
+    <label class="switch"><input type="checkbox" id="onlyWrong"> only incorrect</label>
+    <label class="switch"><input type="checkbox" id="darkToggle"> dark</label>
+    <button class="btn" id="timerBtn">Start</button><span class="chip" id="timer">00:00</span>
+  </div>
+
+  <div class="controls">
+    <label class="sel">Count:
+      <select id="countSel">
+        <option value="10">10</option>
+        <option value="15" selected>15</option>
+        <option value="20">20</option>
+        <option value="30">30</option>
+        <option value="50">50</option>
+        <option value="80">80</option>
+        <option value="all">All (max)</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="app" class="hidden"></div>
+
+  <div id="fallback">
+    <div class="card"><div class="content">
+      <div><strong>Static mode.</strong> To enable the full pool and interactivity, remove <code>?fallback=1</code> or ensure scripts are allowed. To add the entire 80-question pool, upload <code>docs/data.json</code> in your GitHub repo.</div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  if (location.search.indexOf('fallback=1') !== -1) { return; }
+
+  var ua = navigator.userAgent || '';
+  var iab = /(FBAN|FB_IAB|Instagram|Line|Twitter|LinkedIn|WhatsApp)/i.test(ua);
+  if (iab) document.getElementById('iab').className = 'banner';
+
+  // Built-in fallback data (small set)
+  var BASE = [{"number": 1, "stem": "A risk consultant is assessing a small bank\u2019s liquidity risk profile. While reviewing a presentation produced by the bank, the consultant comes across a list of early warning indicators used to signal potentially heightened liquidity risk. Which of the following trends should the consultant consider as the strongest warning signal for potential liquidity risk at the bank?", "options": {"A": "A decrease in peers\u2019 stock prices (not the bank\u2019s)", "B": "An increase in available credit lines from other FIs", "C": "Widening spreads on the bank\u2019s issued debt and CDS", "D": "Significant asset growth funded by stable liabilities"}, "answer": "C", "official": "Widening spreads on a bank\u2019s own debt/CDS directly signal rising liquidity/funding risk; the others are not strong early warnings."}, {"number": 2, "stem": "A risk manager estimates 1\u2011day 95% VaR under normal and lognormal assumptions. Which is correct?", "options": {"A": "Normal 1.63%, Lognormal 1.76%", "B": "Normal 2.69%, Lognormal 2.88%", "C": "Normal 2.74%, Lognormal 2.92%", "D": "Normal 3.26%, Lognormal 3.48%"}, "answer": "C", "official": ""}, {"number": 3, "stem": "Operational resilience best practice for important business services at a fast\u2011growing brokerage?", "options": {"A": "Increase sales incentives", "B": "Consolidate HR/payroll", "C": "Hold more op\u2011risk capital", "D": "Increase trading platform bandwidth + remote backup"}, "answer": "D", "official": ""}, {"number": 4, "stem": "Basel II/III operational risk governance improvement when adopting SA?", "options": {"A": "Outsource to replace internal controls", "B": "Model internal loss distribution for regulatory capital", "C": "Require independent review of op\u2011risk framework", "D": "Risk mgmt function owns risk exposures in lines"}, "answer": "C", "official": ""}, {"number": 5, "stem": "Liquidity transfer pricing (LTP) governance best practice: which is correct?", "options": {"A": "Reduce liquidity cushion costs via long\u2011term funding", "B": "LTP for contingent obligations only after first drawdown", "C": "Pooled average cost is most accurate", "D": "LTP should reflect costs, benefits, and risks of bank as a whole"}, "answer": "D", "official": ""}, {"number": 10, "stem": "Operational loss reporting after a hurricane destroyed branches; insurance later pays part. Which is correct?", "options": {"A": "Report gross loss, exclude insurance settlement", "B": "Include opportunity costs of lost business", "C": "Include legal costs to obtain rebuild permits", "D": "Report as market risk, not operational"}, "answer": "A", "official": ""}, {"number": 11, "stem": "High\u2011rate, flat curve; legacy low\u2011yield Treasuries; record profitability. Maintain total income \u2014 best strategy?", "options": {"A": "Barbell", "B": "Carry trade", "C": "Ride the curve", "D": "Tax swap"}, "answer": "D", "official": "Tax swap: realize losses by selling low\u2011coupon Treasuries and reinvest in higher\u2011yield Treasuries; profits offset losses to keep total income level. Barbell/carry/riding the curve are less suitable in a flat curve."}, {"number": 13, "stem": "Which is correct regarding FRTB evolution vs Basel I/II.5?", "options": {"A": "FRTB requires firm\u2011wide market risk (not desk)", "B": "FRTB encourages universal internal models", "C": "FRTB uses single 10\u2011day liquidity horizon", "D": "FRTB uses stressed ES (vs VaR / stressed VaR before)"}, "answer": "D", "official": ""}, {"number": 14, "stem": "Model descriptions: Ho\u2011Lee vs CIR. Which is correct?", "options": {"A": "Ho\u2011Lee drift constant", "B": "Ho\u2011Lee negative drift when r above mean", "C": "CIR basis\u2011point vol \u221d sqrt(r)", "D": "CIR vol declines exponentially to constant"}, "answer": "C", "official": ""}, {"number": 15, "stem": "Swiss cheese model for transaction processing risk \u2014 expected impact?", "options": {"A": "Single control failure directly causes loss", "B": "Every layer must fail for loss to occur", "C": "Failure probabilities dependent across layers", "D": "Extreme losses \u2193, small losses \u2191"}, "answer": "D", "official": ""}, {"number": 18, "stem": "Component VaR of stock T in a CAD 248m portfolio (\u03c3_p=16%, \u03c3_T=13%, \u03c1=0.45), 1y 95% normal.", "options": {"A": "0.096m", "B": "1.444m", "C": "2.041m", "D": "3.948m"}, "answer": "C", "official": ""}, {"number": 21, "stem": "Car loans securitization via SPV, revolving structure \u2014 which is correct?", "options": {"A": "Credit quality enhanced if issued principal > assets", "B": "SPV can fund cheaper if asset quality > bank", "C": "Revolving ignores prepayments; pays principal coupon\u2011by\u2011coupon", "D": "SPV issues multiple securitizations; priced by WAL & demand"}, "answer": "B", "official": ""}, {"number": 23, "stem": "Portfolio construction technique & risk control \u2014 which is correct?", "options": {"A": "Quadratic programming uses more risk params but more noise", "B": "Screening ranks by risk\u2011adjusted alpha; no extra risk controls", "C": "Stratification over/underweights categories by risk", "D": "Linear programming focuses on pair\u2011wise correlations"}, "answer": "A", "official": ""}, {"number": 31, "stem": "Backtesting VaR \u2014 most appropriate returns sets?", "options": {"A": "Cleaned vs actual total returns", "B": "Actual total returns vs hypothetical (frozen) returns", "C": "Hypothetical (frozen) vs cleaned returns", "D": "Trading returns (net fees) vs hypothetical actual"}, "answer": "B", "official": ""}, {"number": 33, "stem": "Weighted HS approaches \u2014 which statement is correct?", "options": {"A": "Correlation\u2011weighted HS scales returns by corr_now/corr_hist", "B": "Filtered HS handles clustering; asymmetric impacts", "C": "Volatility\u2011weighted HS adjusts returns upward when current vol < LT avg", "D": "Age\u2011weighted HS linearly decays information value"}, "answer": "B", "official": ""}];
+  var DATA = BASE.slice();
+
+  // Load docs/data.json (same folder) if present; works on GitHub Pages
+  fetch('data.json', {cache:'no-store'}).then(function(r){
+    if(!r.ok) return null; return r.json();
+  }).then(function(extra){
+    if(!extra || !extra.length) return;
+    var map = {}; for(var i=0;i<DATA.length;i++) map[DATA[i].number]=DATA[i];
+    for(var j=0;j<extra.length;j++){ var q=extra[j]; map[q.number]=q; }
+    DATA = Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return a.number-b.number;});
+    var tag = document.createElement('span'); tag.className='chip'; tag.textContent='Pool loaded: '+DATA.length+' questions'; document.querySelector('.lead').appendChild(tag);
+  }).catch(function(e){ /* ignore */ });
+
+  var state = JSON.parse(localStorage.getItem('frm_json_state')||'{}');
+  var theme = state.theme || 'light';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('darkToggle').checked = (theme==='dark');
+
+  var app = document.getElementById('app');
+  var scoreEl = document.getElementById('score');
+  var breakdownEl = document.getElementById('breakdown');
+  var onlyWrongEl = document.getElementById('onlyWrong');
+  var darkToggle = document.getElementById('darkToggle');
+  var timerBtn = document.getElementById('timerBtn');
+  var timerEl = document.getElementById('timer');
+  var newSetBtn = document.getElementById('newSet');
+  var checkBtn = document.getElementById('check');
+  var resetBtn = document.getElementById('reset');
+  var countSel = document.getElementById('countSel');
+
+  // Timer
+  var t0=null, tick=null, elapsed = state.elapsed || 0;
+  function fmt(s){ var m=Math.floor(s/60), ss=(s%60); return (m<10?'0':'')+m+':' + (ss<10?'0':'')+ss; }
+  function save(){ localStorage.setItem('frm_json_state', JSON.stringify(state)); }
+  function startTimer(){ if(tick) return; t0 = Date.now() - elapsed*1000; tick = setInterval(function(){ elapsed=Math.floor((Date.now()-t0)/1000); timerEl.textContent=fmt(elapsed); state.elapsed=elapsed; save(); }, 500); timerBtn.textContent='Pause'; }
+  function pauseTimer(){ if(!tick) return; clearInterval(tick); tick=null; timerBtn.textContent='Resume'; state.elapsed=elapsed; save(); }
+  function resetTimer(){ pauseTimer(); elapsed=0; timerEl.textContent='00:00'; timerBtn.textContent='Start'; state.elapsed=0; save(); }
+  timerEl.textContent = fmt(elapsed);
+  timerBtn.addEventListener('click', function(){ if(!tick && elapsed===0){ startTimer(); } else if(tick){ pauseTimer(); } else { startTimer(); } });
+
+  darkToggle.addEventListener('change', function(e){ var dark=e.target.checked; document.documentElement.setAttribute('data-theme', dark?'dark':'light'); state.theme = dark?'dark':'light'; save(); });
+
+  function shuffle(arr){ var a=arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+  // Table beautifier
+  function beautifyTables(raw){ 
+    if(!raw) return '';
+    var txt = String(raw);
+    var hasPipe = /\|/.test(txt) && /---/.test(txt);
+    if(hasPipe){ 
+      var lines = txt.split(/\r?\n/).filter(function(L){return L.trim().length>0;});
+      var rows=[];
+      for(var i=0;i<lines.length;i++){ rows.push(lines[i].split('|').map(function(c){return c.trim();})); }
+      rows = rows.map(function(r){ if(r.length && r[0]==='') r.shift(); if(r.length && r[r.length-1]==='') r.pop(); return r; });
+      var head = rows[0], body = rows.slice(2);
+      var html = '<table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>';
+      for(var r=0;r<body.length;r++){ html += '<tr>'+body[r].map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr>'; }
+      html += '</tbody></table>';
+      return html;
+    }
+    var lines = txt.split(/\r?\n/);
+    var multiColCount = 0;
+    for(var i=0;i<lines.length;i++){ if(/\S\s{2,}\S/.test(lines[i])) multiColCount++; }
+    if(multiColCount>=2){ 
+      var rows = lines.map(function(L){ return L.trim().split(/\s{2,}/); }).filter(function(r){return r.length>1;});
+      var html = '<table><tbody>';
+      for(var r=0;r<rows.length;r++){ html += '<tr>'+rows[r].map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr>'; }
+      html += '</tbody></table>';
+      return html;
+    }
+    return '<pre>'+txt.replace(/[&<>]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];})+'</pre>';
+  }
+
+  var answers = state.answers || {};
+  function render(questions){
+    document.getElementById('fallback').className='hidden';
+    app.className='';
+    app.innerHTML='';
+    questions.forEach(function(q){
+      var card=document.createElement('div'); card.className='card'; card.setAttribute('data-qnum', q.number);
+      var inner=document.createElement('div'); inner.className='content';
+      var stemHTML = beautifyTables(q.stem || '');
+      var opts=''; ['A','B','C','D'].forEach(function(L){
+        var o = q.options && q.options[L] ? q.options[L] : '';
+        var optHTML = beautifyTables(o);
+        var checked = (answers[q.number]===L) ? ' checked' : '';
+        opts += '<label class="opt"><input type="radio" name="q'+q.number+'" value="'+L+'"'+checked+'> '+L+'. <span class="optText">'+optHTML+'</span></label>';
+      });
+      var off = (q.official||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      inner.innerHTML = '<div><strong>Q'+q.number+'.</strong> <div class="stem">'+stemHTML+'</div></div>' +
+                        '<div class="opts">'+opts+'</div>' +
+                        '<details><summary>Official solution</summary><div class="official">'+off+'</div><div class="score">Correct answer: <span class="ok">'+(q.answer||'?')+'</span></div></details>';
+      card.appendChild(inner); app.appendChild(card);
+    });
+    app.querySelectorAll('input[type=radio]').forEach(function(inp){
+      inp.addEventListener('change', function(){
+        var nm = inp.getAttribute('name'); var num = parseInt(nm.replace('q',''),10);
+        answers[num] = inp.value; state.answers = answers; save();
+      });
+    });
+  }
+
+  function pickSet(){
+    var val = countSel.value;
+    var want = (val==='all') ? DATA.length : parseInt(val,10)||15;
+    if(want > DATA.length) want = DATA.length;
+    var pool = DATA.slice(); pool = pool.sort(function(){return Math.random() - 0.5;});
+    return pool.slice(0,want);
+  }
+
+  function checkScore(){
+    var cards=app.querySelectorAll('.card'); var total=0, correct=0;
+    cards.forEach(function(card){
+      var num=parseInt(card.getAttribute('data-qnum'),10); total+=1;
+      var q = DATA.find(function(x){return x.number===num;});
+      var sel=card.querySelector('input[name="q'+num+'"]:checked');
+      if(sel && q && sel.value===q.answer) correct+=1;
+    });
+    scoreEl.textContent = 'Score: '+correct+'/'+total;
+    var sec = state.elapsed||0; var pct = Math.round((correct/total)*100); var tPerQ = total? (sec/total).toFixed(1):'0.0';
+    breakdownEl.textContent = pct+'% • '+fmt(sec)+' total • '+tPerQ+'s/Q';
+
+    var onlyWrong = document.getElementById('onlyWrong').checked;
+    cards.forEach(function(card){
+      var num=parseInt(card.getAttribute('data-qnum'),10);
+      var q = DATA.find(function(x){return x.number===num;});
+      var val=answers[num]; var ok=(q && val===q.answer);
+      card.style.display = (onlyWrong && ok) ? 'none' : '';
+    });
+  }
+
+  function newSet(){
+    var set = pickSet();
+    render(set);
+    scoreEl.textContent = '—'; breakdownEl.textContent = '—';
+    resetTimer();
+  }
+
+  function resetProgress(){
+    if(!confirm('Reset saved answers and timer?')) return;
+    state = { theme: state.theme }; answers = {};
+    localStorage.removeItem('frm_json_state');
+    document.getElementById('timer').textContent='00:00'; state.elapsed=0;
+    if(tick){ clearInterval(tick); tick=null; timerBtn.textContent='Start'; }
+    scoreEl.textContent='—'; breakdownEl.textContent='—';
+  }
+
+  document.getElementById('check').addEventListener('click', checkScore);
+  document.getElementById('newSet').addEventListener('click', newSet);
+  document.getElementById('reset').addEventListener('click', resetProgress);
+  document.getElementById('onlyWrong').addEventListener('change', checkScore);
+
+  document.getElementById('fallback').className='hidden';
+  document.getElementById('app').className='';
+  newSet();
+})();
+</script>
+</body>
+</html>
